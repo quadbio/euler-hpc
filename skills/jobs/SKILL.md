@@ -185,6 +185,11 @@ behind it on the same fair-share, and only they know what else is running. Monit
 id: `squeue -j <A>`, `sacct -j <A>`; `scancel <A>` kills the whole array, `scancel <A>_<a>` one task. Use `%A_%a`
 in `--output` so each task writes its own log (and still `mkdir -p logs` first).
 
+**Many short jobs queue longer than they run.** Euler's backfill scheduler starts only a few jobs per user and
+partition per pass (`scontrol show config | grep bf_max_job_user`), so hundreds of jobs of a few minutes each trickle
+in at a few per minute. Bundle them so each Slurm job runs for at least tens of minutes: several items per array
+task, or the workflow engine's own grouping (Snakemake: the `group:` directive with `--group-components`).
+
 ## Interactive allocation
 
 A person at a terminal outside a job gets a live shell on a compute node with:
@@ -246,7 +251,8 @@ node and from its resources. For a new allocation, use `salloc` or `sbatch`.
   `tail -f`. Cancel only this session's jobs.
 - Job names carry the task (`-J <task>-…`); paths come in at submit, not hardcoded; run scripts the project's way.
 - Parallel per-item work: `--array=0-N%K` (ask the user for `K`; `euler-caps` first) + `$SLURM_ARRAY_TASK_ID` +
-  `--output=…%A_%a.out` (or the project's sweep launcher).
+  `--output=…%A_%a.out` (or the project's sweep launcher). Many jobs of minutes each: bundle them into jobs of tens of
+  minutes, since backfill starts only a few per user and partition per pass.
 - Iterating on a node: `salloc --no-shell -J <task>-…`, then `euler-step <task>-… <command>`; `scancel` when done.
 - Inside a job: plain `srun` is a step of this job; new allocations via `salloc`/`sbatch`.
 - Template: `assets/euler_job.sh`.
