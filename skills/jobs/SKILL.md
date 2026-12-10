@@ -179,8 +179,8 @@ timeout, MCP tools and CLIs that hang, and Claude Code's own "No response from t
   the whole transfer (`curl --connect-timeout 15 --speed-limit 1024 --speed-time 30 --retry 4`). An MCP call for a
   quick lookup that has not answered after about 30 s will not: issue it again and stop the hanging one. Only a
   call that fails every try is an outage.
-- **If it lasts:** it has cleared after the session's job was restarted on another node; whether the node mattered
-  is not known. Tell the user, who can report it to cluster support with the timings.
+- **If it lasts:** it comes in spells, with quiet stretches between, and a restart of the session's job on another
+  node did not cure it: the proxy is shared. Tell the user, who can report it to cluster support with the timings.
 
 ## Job arrays (parallel, one task per item)
 
