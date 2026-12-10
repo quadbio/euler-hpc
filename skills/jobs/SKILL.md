@@ -173,9 +173,12 @@ timeout, MCP tools and CLIs that hang, and Claude Code's own "No response from t
   done; done
   ```
 
-- **Work through it:** waiting longer does not help, retrying does. Bound each call to about 30 s and retry a few
-  times (`timeout 30 <command>` in a loop; `curl --max-time 30 --retry 4`). An MCP call that has not answered by
-  then will not: issue it again and stop the hanging one. Only a call that fails every try is an outage.
+- **Work through it:** waiting longer on a stalled call does not help, retrying does. Bound a short call (an API
+  request, a lookup, `gh`, `git fetch`) to about 30 s and retry a few times (`timeout 30 <command>` in a loop). A
+  download or transfer runs as long as it makes progress: bound the connection and the time without progress, not
+  the whole transfer (`curl --connect-timeout 15 --speed-limit 1024 --speed-time 30 --retry 4`). An MCP call for a
+  quick lookup that has not answered after about 30 s will not: issue it again and stop the hanging one. Only a
+  call that fails every try is an outage.
 - **If it lasts:** it has cleared after the session's job was restarted on another node; whether the node mattered
   is not known. Tell the user, who can report it to cluster support with the timings.
 
