@@ -3,7 +3,9 @@ rule names its page there. Load the `euler-hpc:jobs` skill before running work t
 holds, submitting jobs or installing software, and `euler-hpc:data` before moving data in bulk. Always:
 
 1. Login nodes (`eu-login-*`) are for git, downloads and light work only, never computation. Compute nodes are
-   firewalled: `module load eth_proxy` before anything that needs the internet. (`/connections/firewall/`)
+   firewalled: `module load eth_proxy` before anything that needs the internet. (`/connections/firewall/`) A call
+   through the proxy can stall: bound it and retry before calling a service down (`euler-hpc:jobs`, "When network
+   calls stall").
 2. Before heavy work, check whether what is free in this session's allocation (above) covers its cores, memory,
    GPU and walltime; measure rather than assume: other sessions may run in it too (`euler-jobs --mine` shows what
    it uses now). If it fits, run inline; if not, or on a login node, go through Slurm. (`/batchsystem/slurm/`)

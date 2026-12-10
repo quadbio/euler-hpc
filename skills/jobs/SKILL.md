@@ -152,9 +152,32 @@ success). `MaxRSS` is in KB unless suffixed.
 | `CUDA out of memory` in log | GPU VRAM | raise `--gres=gpumem` (or smaller batch / bigger card) |
 | `TIMEOUT` | walltime too low | raise `--time` |
 | network hang/timeout on download | no `eth_proxy` | `module load eth_proxy` |
+| network calls hang now and then, to any host, with `eth_proxy` loaded | the proxy stalls | bound and retry: "When network calls stall" |
 | `CANCELLED` right at start, no output | job startup took over 120 s, e.g. a slow `~/.bashrc` (conda init on work storage) | slim the shell startup (`/news/2026-01-12-slurm-upgrade/`) |
 | GPU job never schedules | model/VRAM your share can't provide | another model; check `my_share_info` |
 | `PENDING (QOSMaxMemoryPerUser)` or another `QOSMax…PerUser…` | a per-user cap is full, shared by all your jobs | `euler-caps`; wait, or shrink: `scontrol update JobId=<id> MinMemoryCPU=<MB>` |
+
+## When network calls stall
+
+Compute nodes reach the internet through one shared proxy, and at times it stalls a share of the requests, whatever
+the host: a request then connects slowly or never answers, while the next one returns in under a second. It shows
+as unrelated services failing at once: `gh` or `git` with `proxyconnect tcp … i/o timeout` or a TLS handshake
+timeout, MCP tools and CLIs that hang, and Claude Code's own "No response from the API … retrying".
+
+- **Confirm it** before blaming a service or its configuration: time a few requests to two or three unrelated hosts.
+  Some stalled and some fast, across hosts, is the proxy.
+
+  ```bash
+  for i in 1 2 3 4 5; do for h in api.github.com pypi.org; do
+    curl -s -o /dev/null -m 20 -w "$h connect=%{time_connect}s total=%{time_total}s http=%{http_code}\n" https://$h/
+  done; done
+  ```
+
+- **Work through it:** waiting longer does not help, retrying does. Bound each call to about 30 s and retry a few
+  times (`timeout 30 <command>` in a loop; `curl --max-time 30 --retry 4`). An MCP call that has not answered by
+  then will not: issue it again and stop the hanging one. Only a call that fails every try is an outage.
+- **If it lasts:** it has cleared after the session's job was restarted on another node; whether the node mattered
+  is not known. Tell the user, who can report it to cluster support with the timings.
 
 ## Job arrays (parallel, one task per item)
 
