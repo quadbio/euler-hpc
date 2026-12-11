@@ -159,28 +159,14 @@ success). `MaxRSS` is in KB unless suffixed.
 
 ## When network calls stall
 
-Compute nodes reach the internet through one shared proxy, and at times it stalls a share of the requests, whatever
-the host: a request then connects slowly or never answers, while the next one returns in under a second. It shows
-as unrelated services failing at once: `gh` or `git` with `proxyconnect tcp … i/o timeout` or a TLS handshake
-timeout, MCP tools and CLIs that hang, and Claude Code's own "No response from the API … retrying".
+Compute nodes share one proxy, which at times stalls a share of the requests to any host: `gh`, `git`, MCP tools and
+Claude Code's own API calls then hang or time out together.
 
-- **Confirm it** before blaming a service or its configuration: time a few requests to two or three unrelated hosts.
-  Some stalled and some fast, across hosts, is the proxy.
-
-  ```bash
-  for i in 1 2 3 4 5; do for h in api.github.com pypi.org; do
-    curl -s -o /dev/null -m 20 -w "$h connect=%{time_connect}s total=%{time_total}s http=%{http_code}\n" https://$h/
-  done; done
-  ```
-
-- **Work through it:** waiting longer on a stalled call does not help, retrying does. Bound a short call (an API
-  request, a lookup, `gh`, `git fetch`) to about 30 s and retry a few times (`timeout 30 <command>` in a loop). A
-  download or transfer runs as long as it makes progress: bound the connection and the time without progress, not
-  the whole transfer (`curl --connect-timeout 15 --speed-limit 1024 --speed-time 30 --retry 4`). An MCP call for a
-  quick lookup that has not answered after about 30 s will not: issue it again and stop the hanging one. Only a
-  call that fails every try is an outage.
-- **If it lasts:** it comes in spells, with quiet stretches between, and a restart of the session's job on another
-  node did not cure it: the proxy is shared. Tell the user, who can report it to cluster support with the timings.
+- **Confirm:** time a few requests to two unrelated hosts
+  (`curl -s -o /dev/null -m 20 -w "%{time_total}s\n" https://<host>/`). Some fast and some stalled is the proxy.
+- **Retry instead of waiting:** `timeout 30 <command>` in a loop for a short call;
+  `curl --connect-timeout 15 --speed-time 30 --speed-limit 1024 --retry 4` for a download.
+- **Bypass:** login nodes have no proxy: `ssh euler.ethz.ch '<command>'` for git, `gh` and downloads.
 
 ## Job arrays (parallel, one task per item)
 
