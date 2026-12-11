@@ -152,9 +152,21 @@ success). `MaxRSS` is in KB unless suffixed.
 | `CUDA out of memory` in log | GPU VRAM | raise `--gres=gpumem` (or smaller batch / bigger card) |
 | `TIMEOUT` | walltime too low | raise `--time` |
 | network hang/timeout on download | no `eth_proxy` | `module load eth_proxy` |
+| network calls hang now and then, to any host, with `eth_proxy` loaded | the proxy stalls | bound and retry: "When network calls stall" |
 | `CANCELLED` right at start, no output | job startup took over 120 s, e.g. a slow `~/.bashrc` (conda init on work storage) | slim the shell startup (`/news/2026-01-12-slurm-upgrade/`) |
 | GPU job never schedules | model/VRAM your share can't provide | another model; check `my_share_info` |
 | `PENDING (QOSMaxMemoryPerUser)` or another `QOSMax…PerUser…` | a per-user cap is full, shared by all your jobs | `euler-caps`; wait, or shrink: `scontrol update JobId=<id> MinMemoryCPU=<MB>` |
+
+## When network calls stall
+
+Compute nodes share one proxy, which at times stalls a share of the requests to any host: `gh`, `git`, MCP tools and
+Claude Code's own API calls then hang or time out together.
+
+- **Confirm:** time a few requests to two unrelated hosts
+  (`curl -s -o /dev/null -m 20 -w "%{time_total}s\n" https://<host>/`). Some fast and some stalled is the proxy.
+- **Retry instead of waiting:** `timeout 30 <command>` in a loop for a short call;
+  `curl --connect-timeout 15 --speed-time 30 --speed-limit 1024 --retry 4` for a download.
+- **Bypass:** login nodes have no proxy: `ssh euler.ethz.ch '<command>'` for git, `gh` and downloads.
 
 ## Job arrays (parallel, one task per item)
 
