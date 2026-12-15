@@ -75,9 +75,9 @@ pixi run python scripts/run_me.py     # runs in the submit directory
 - **Request a specific GPU model**, not a bare `--gpus=1`: queues differ by model, and which models you can get
   depends on your shareholder group. From the user's plugin settings: default model "${user_config.gpu_model}",
   fallback "${user_config.gpu_fallback}". If one is empty or an unfilled placeholder, ask the user; they can save
-  defaults with `/plugin configure euler-hpc@quadbio`. If the work needs more VRAM than it has, first try a smaller
-  batch, chunking or gradient checkpointing, then ask the user: the `a100*` partitions have the smallest per-user
-  caps (`euler-caps`). Use the short model names listed below: the full name `sinfo` shows
+  defaults with `/plugin configure euler-hpc@quadbio`. If the work needs more VRAM than these models have, first try
+  a smaller batch, chunking or gradient checkpointing, then ask the user. Use the short model names listed below:
+  the full name `sinfo` shows
   (`nvidia_geforce_rtx_4090`) is accepted but silently becomes a request for any GPU. After submitting,
   `sacct -j "$JOBID" -X -o ReqTRES%90` must list `gres/gpu:<full name>=1`, not just `gres/gpu=1`.
 
