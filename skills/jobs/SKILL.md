@@ -151,8 +151,8 @@ success). `MaxRSS` is in KB unless suffixed.
 | `pixi: command not found` / `uv: …` | not on `PATH` at submit, or `--export=NONE` | absolute path to `pixi`/`uv` |
 | `No such file`, or outputs in the wrong place | job ran in an unexpected directory, or it was removed | submit from the right directory; pass paths at submit |
 | `OUT_OF_MEMORY`, `MaxRSS` ≈ `ReqMem` | system RAM | raise `--mem-per-cpu` |
-| `CUDA out of memory` in log | GPU VRAM | raise `--gres=gpumem` (or smaller batch / bigger card) |
-| `rotary_emb is not installed` (flash-attn) though it is | triton ≤ 3.2 fails to import without `setuptools`, which uv venvs lack | add `setuptools` to the environment, or triton ≥ 3.3 |
+| `CUDA out of memory` in log | GPU VRAM | smaller batch, chunking or checkpointing; else ask the user for a bigger model |
+| `rotary_emb is not installed` (flash-attn) though it is | triton ≤ 3.2 fails to import without `setuptools`, which uv venvs lack | add `setuptools` to the environment |
 | `TIMEOUT` | walltime too low | raise `--time` |
 | network hang/timeout on download | no `eth_proxy` | `module load eth_proxy` |
 | network calls hang now and then, to any host, with `eth_proxy` loaded | the proxy stalls | bound and retry: "When network calls stall" |
