@@ -74,10 +74,11 @@ pixi run python scripts/run_me.py     # runs in the submit directory
 
 - **Request a specific GPU model**, not a bare `--gpus=1`: queues differ by model, and which models you can get
   depends on your shareholder group. From the user's plugin settings: default model "${user_config.gpu_model}",
-  fallback "${user_config.gpu_fallback}". If one is empty or an unfilled placeholder, or the work needs more VRAM
-  than it has, ask the user; they can save defaults with `/plugin configure euler-hpc@quadbio`. Use the short
-  model names listed below: the full name `sinfo` shows (`nvidia_geforce_rtx_4090`) is accepted but silently
-  becomes a request for any GPU.
+  fallback "${user_config.gpu_fallback}". If one is empty or an unfilled placeholder, ask the user; they can save
+  defaults with `/plugin configure euler-hpc@quadbio`. If the work needs more VRAM than these models have, first try
+  a smaller batch, chunking or gradient checkpointing, then ask the user. Use the short model names listed below:
+  the full name `sinfo` shows (`nvidia_geforce_rtx_4090`) is accepted but silently becomes a request for any GPU.
+  After submitting, `sacct -j "$JOBID" -X -o ReqTRES%90` must list `gres/gpu:<full name>=1`, not just `gres/gpu=1`.
 
   ```bash
   #SBATCH --gpus=<model>:1
@@ -91,10 +92,7 @@ pixi run python scripts/run_me.py     # runs in the submit directory
   to the partition that has the model you asked for. bf16 and flash-attention need Ampere or newer (`rtx_3090`,
   `rtx_4090`, `a100*`, `pro_6000`), not the Turing `rtx_2080`, `rtx_6000` and `nvidia_titan_rtx`; `pro_6000`
   needs a torch build for CUDA ≥ 12.8. To check the card you got, print
-  `nvidia-smi --query-gpu=name,memory.total --format=csv` at the top of the job's log, and after submitting check
-  that `sacct -j "$JOBID" -X --format=JobID,Partition,ReqTRES%90` shows `gres/gpu:<model>=1`.
-- **More than 24 GB VRAM:** first try a smaller batch, chunking or gradient checkpointing on a 24 GB card. The
-  `a100*` partitions have the longest queues and the smallest per-user caps, so ask the user before using them.
+  `nvidia-smi --query-gpu=name,memory.total --format=csv` at the top of the job's log.
 - **Which queue is shorter:** submit to the default model; if the job is still pending after about 5 minutes,
   cancel it and resubmit on the fallback. `sbatch --test-only` and `squeue --start` can't tell: they assume
   running jobs use their whole time limit, and `--test-only` ignores jobs queued ahead.
@@ -134,16 +132,11 @@ echo "submitted $JOBID"
   `PENDING`/`RUNNING`. Cancel with `scancel "$JOBID"`.
 - **Check early, unasked:** once the expensive step should have started, read the log for progress and warnings
   (OOM, NCCL) and check GPU use. A smoke test on one GPU doesn't cover a run on several.
-- **New job type: smoke-test first.** Run a few hundred steps with a short `--time`, then read `MaxRSS` from
-  `sacct`, peak VRAM from the log (print `torch.cuda.max_memory_allocated()` at the end: `sacct` doesn't record
-  VRAM, and `nvidia-smi` counts PyTorch's cache too) and time per step after warm-up (with
-  `torch.cuda.synchronize()` before reading the clock). Size the real run from those.
 - **Right-size the next run:** RAM about 1.3 × the `MaxRSS` of an earlier run of the same job (on its `.batch`
-  step, blank with `sacct -X`), `--time` from its `Elapsed`; `get_inefficient_jobs --for-last-hours 24` lists
-  your jobs that wasted CPU, RAM or GPU. Billing follows requested RAM on every partition, so over-asking costs the
-  group fair-share priority. The GPU model barely enters it: every GPU partition has the same
-  `TRESBillingWeights` (`scontrol show partition`), so an `a100_80gb` job and an `rtx_4090` job with the same RAM
-  bill the same; check a job's with `sacct -j "$JOBID" -X --format=JobID,AllocTRES%80`.
+  step, blank with `sacct -X`), `--time` from its `Elapsed`, VRAM from `gres/gpumem` in the `.batch` step's
+  `TRESUsageInMax` (sampled every 30 s); for a new job type, a short test run first.
+  `get_inefficient_jobs --for-last-hours 24` lists your jobs that wasted CPU, RAM or GPU. Billing follows requested
+  RAM on every partition, whatever the GPU model, so over-asking costs the group fair-share priority.
 - **Per-user caps:** each QOS (`<group>/<partition>/<tier>`) caps the GPUs, CPUs and RAM one user runs at once,
   shared by all your sessions. Before an array or sweep, run `euler-caps`: the caps next to what your jobs use now.
 
@@ -158,8 +151,8 @@ success). `MaxRSS` is in KB unless suffixed.
 | `pixi: command not found` / `uv: …` | not on `PATH` at submit, or `--export=NONE` | absolute path to `pixi`/`uv` |
 | `No such file`, or outputs in the wrong place | job ran in an unexpected directory, or it was removed | submit from the right directory; pass paths at submit |
 | `OUT_OF_MEMORY`, `MaxRSS` ≈ `ReqMem` | system RAM | raise `--mem-per-cpu` |
-| `CUDA out of memory` in log | GPU VRAM | raise `--gres=gpumem` (or smaller batch / bigger card) |
-| `rotary_emb is not installed` (flash-attn) though it is | triton fails to import: uv venvs ship without `setuptools` | `uv pip install setuptools` (or add it to the project's environment) |
+| `CUDA out of memory` in log | GPU VRAM | smaller batch, chunking or checkpointing; else ask the user for a bigger model |
+| `rotary_emb is not installed` (flash-attn) though it is | triton ≤ 3.2 fails to import without `setuptools`, which uv venvs lack | add `setuptools` to the environment |
 | `TIMEOUT` | walltime too low | raise `--time` |
 | network hang/timeout on download | no `eth_proxy` | `module load eth_proxy` |
 | network calls hang now and then, to any host, with `eth_proxy` loaded | the proxy stalls | bound and retry: "When network calls stall" |
@@ -251,11 +244,8 @@ node and from its resources. For a new allocation, use `salloc` or `sbatch`.
 - **Python:** use the project's environment manager (pixi, uv). Without one, a venv on a stack's `python` module.
   Before Python 3.13, `ThreadPool()` ignores the job's CPU limit: pass `processes=len(os.sched_getaffinity(0))`.
   (`/software/proglang/python/`)
-- **Caches:** point them at scratch (`mkdir -p "$SCRATCH/cache"` first), in the project's env file or the job
-  script: `XDG_CACHE_HOME`, `UV_CACHE_DIR`, `PIXI_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME`, `TORCH_HOME`,
-  `TRITON_CACHE_DIR`, `NUMBA_CACHE_DIR`, `MPLCONFIGDIR`. Scratch is purged after about two weeks, so model weights
-  in `HF_HOME` or `TORCH_HOME` may need fetching again (`module load eth_proxy` on a compute node). Environments
-  are not caches: they stay on work or project storage.
+- **Caches:** `XDG_CACHE_HOME` moves most of them (uv, pip, pixi, Hugging Face, torch); triton needs
+  `TRITON_CACHE_DIR`.
 - **Conda:** avoid. If unavoidable, never on work storage (Lustre handles many small files badly), and mind home's
   file quota. (`/software/package-managers/conda/`)
 - **Containers:** Apptainer needs access (`get-access`); point `APPTAINER_CACHEDIR` at scratch; images can't be
