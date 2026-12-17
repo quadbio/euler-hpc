@@ -3,9 +3,9 @@ name: data
 description: >-
   Move data to and from ETH Zurich's Euler cluster: rsync through the login nodes, Polybox with rclone, Globus for
   large transfers from the shell, and what stays out of backups. Trigger on "copy this to/from Euler", "download the
-  results", "download this from Zenodo", "upload this dataset", "move the data from our server to Euler", "start a Globus transfer", "sync with
-  Polybox". The rules for every session (storage, snapshots) and the user's own data locations come from this
-  plugin's session-start context.
+  results", "download this from Zenodo", "upload this dataset", "move the data from our server to Euler", "start a
+  Globus transfer", "sync with Polybox". The rules for every session (storage, snapshots) and the user's own data
+  locations come from this plugin's session-start context.
 ---
 
 # Moving data
