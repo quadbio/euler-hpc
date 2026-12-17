@@ -3,7 +3,7 @@ name: data
 description: >-
   Move data to and from ETH Zurich's Euler cluster: rsync through the login nodes, Polybox with rclone, Globus for
   large transfers from the shell, and what stays out of backups. Trigger on "copy this to/from Euler", "download the
-  results", "upload this dataset", "move the data from our server to Euler", "start a Globus transfer", "sync with
+  results", "download this from Zenodo", "upload this dataset", "move the data from our server to Euler", "start a Globus transfer", "sync with
   Polybox". The rules for every session (storage, snapshots) and the user's own data locations come from this
   plugin's session-start context.
 ---
@@ -18,6 +18,9 @@ the page when you need more than the summary here.
 - `rsync` to or from `euler.ethz.ch` (login nodes); tar many small files first. From a session off Euler:
   `rsync -a -e euler-ssh <local>/ euler-agents:<path>/` and back, at most 900 s per call (`euler-hpc:connect`).
   `rclone` for Polybox on login nodes (`/connections/polybox/`); ask support before terabytes.
+- Large downloads from the web (e.g. ArrayExpress, Zenodo): run them on a login node, from a compute node with
+  `ssh euler.ethz.ch '<command>'`. The compute nodes' proxy can drop long transfers. Either way, make them resumable
+  (`curl -C -` in a retry loop) and check the final size.
 - Globus for large transfers (`/services/globus/`), from the shell with `globus-cli` (`uv tool install
   globus-cli`; on a compute node, `module load eth_proxy` first):
   - Euler's collections are `ETH Zurich#Euler Project`, `ETH Zurich#Euler Work` and `ETH Zurich#Euler Scratch`;
